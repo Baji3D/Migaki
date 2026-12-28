@@ -1,0 +1,18 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.migaki.brush"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.migaki.brush"
+        minSdk 33
+        targetSdk 36
+        // The first APK was made by hand as number 1; GitHub's builds count on from 101.
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger() + 100)
+        versionName "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+    // One fixed personal key, so that a new build installs over the old one.
+    signingConfigs { personal { storeFile file("personal.keystore"); storePassword "android"; keyAlias "migaki"; keyPassword "android" } }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.personal } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false }
+}
