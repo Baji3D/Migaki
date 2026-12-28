@@ -107,10 +107,13 @@ public class LinkTest {
             Session s = h.find(100);
             check(s != null && s.seconds == 160 && s.mode == 1 && s.hard == 3.49f && s.marks != 0, "new brushing kept with " + Integer.bitCount(s.marks) + " marked teeth");
             check(h.sessions.size() == 11, "nothing twice");
+            check(s.normal == 152.5f && s.light == 4.82f, "three levels of pressure " + s.hard + " " + s.normal + " " + s.light);
+            int red = 0; for (boolean o : s.parts(24)) if (o) red++;
+            check(red >= 5 && red <= 14, "moments " + s.moments + " in " + red + " parts");
             check(b.violations.isEmpty(), "brush has no complaint " + b.violations);
             check(b.unacked == 0, "every packet acknowledged");
             Handle again = Handle.of(new JSONObject(h.json().toString()));
-            check(again.sessions.size() == 11 && again.find(100).marks == s.marks && again.find(100).hard == 3.49f, "saved and read back");
+            check(again.sessions.size() == 11 && again.find(100).marks == s.marks && again.find(100).hard == 3.49f && again.find(100).normal == 152.5f && again.find(100).moments.equals(s.moments), "saved and read back");
             b.mute = true; l.condor.get("Battery", (st, o) -> check(st == Condor.LOST, "silence is noticed")); runTo(now + 6000);
         }
         // A brush that never answers

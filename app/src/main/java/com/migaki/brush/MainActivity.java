@@ -88,6 +88,13 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
         super.onDestroy();
     }
 
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (face.open == null) { super.onBackPressed(); return; }
+        face.open = null;
+        face.invalidate();
+    }
+
     // ---- Face
 
     @Override public void allow() {

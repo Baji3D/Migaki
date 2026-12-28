@@ -35,6 +35,8 @@ class Face extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private final Typeface dots, plain = Typeface.create("sans-serif", Typeface.NORMAL);
+    /** The brushing whose pressure is shown, or null. */
+    Session open;
     private int monthsBack;
     private long pickedDay;
 
@@ -122,6 +124,7 @@ class Face extends View {
         spots.clear();
         boolean brushing = byHand != 0 || live != null && live.running;
         if (!allowed) welcome(c);
+        else if (open != null && !brushing) { pressure(c, open); return; }
         else if (page == BRUSH) brush(c);
         else if (page == DAYS) days(c);
         else care(c);
@@ -216,6 +219,7 @@ class Face extends View {
             text(c, time(s.seconds), cx, cy + 14 * sp, 66, INK, dots, Paint.Align.CENTER);
             mid(c, when(s.at, now()), cy + 50 * sp, 16, SOFT);
             mid(c, s.hard < 0 ? s.modeName() : s.hard < 1 ? "Gentle all the way" : "Too hard for " + Math.round(s.hard) + (Math.round(s.hard) == 1 ? " second" : " seconds"), y, 18, INK);
+            if (s.hard >= 0) { final Session last = s; spot(24 * dp, cy - 90 * dp, getWidth() - 24 * dp, y + 14 * dp, new Runnable() { @Override public void run() { open = last; } }); }
             y += 28 * sp;
             mid(c, state.length() > 0 ? state : live != null && live.syncing > 1 ? "Reading " + live.syncing + " older brushings" : here ? "Ready when you are" : "Pick up the brush to connect", y, 16, SOFT);
         } else if (here) {
@@ -230,6 +234,62 @@ class Face extends View {
             lines(c, "Close the Philips app. Take the brush off its charger, hold it near and press its button.", y, 17, SOFT);
         }
         if (!here && state.length() == 0) button(c, "Timer without brush", cx, h - bottom - 112 * dp, new Runnable() { @Override public void run() { byHand = now(); } });
+    }
+
+    // ---- Pressure of one brushing
+
+    private void pressure(Canvas c, Session s) {
+        float x = 28 * dp, w = getWidth() - 2 * x, y = top + 56 * dp;
+        text(c, "pressure", x, y, 32, INK, dots, Paint.Align.LEFT);
+        text(c, date("d MMMM, HH:mm", s.at) + ",  " + time(s.seconds), x, y + 30 * dp, 16, SOFT, plain, Paint.Align.LEFT);
+        y += 88 * dp;
+        if (s.normal < 0) { text(c, s.hard < 0 ? "The brush kept no pressure for this one." : Math.round(s.hard) + " s too hard. More after the next connection.", x, y, 15, SOFT, plain, Paint.Align.LEFT); y += 40 * dp; }
+        else {
+            level(c, "Too hard", s.hard, s.seconds, RED, x, y, w);
+            level(c, "Normal", s.normal, s.seconds, INK, x, y + 74 * dp, w);
+            level(c, "Light, or off the teeth", s.light, s.seconds, HALF, x, y + 148 * dp, w);
+            y += 236 * dp;
+        }
+        text(c, "when", x, y, 24, INK, dots, Paint.Align.LEFT);
+        y += 34 * dp;
+        if (s.moments.isEmpty() && s.hard != 0) y = para(c, "Only known when Migaki is open while you brush.", x, y, 15, SOFT) + 52 * dp;
+        else {
+            boolean[] on = s.parts(24);
+            float g = w / 24;
+            for (int i = 0; i < 24; i++) {
+                disc(c, x + g * (i + 0.5f), y, g * (on[i] ? 0.4f : 0.2f), on[i] ? RED : HALF);
+            }
+            text(c, "0:00", x, y + 28 * dp, 13, SOFT, plain, Paint.Align.LEFT);
+            text(c, time(s.seconds), x + w, y + 28 * dp, 13, SOFT, plain, Paint.Align.RIGHT);
+            y += 72 * dp;
+        }
+        text(c, "how hard?", x, y, 24, INK, dots, Paint.Align.LEFT);
+        para(c, "Your brush reports levels, not grams. In a small 2003 study with a power brush, pressing harder than 150 g added almost nothing after two minutes. So: light and long, not hard.", x, y + 30 * dp, 15, SOFT);
+        button(c, "Back", getWidth() / 2f, getHeight() - bottom - 56 * dp, new Runnable() { @Override public void run() { open = null; } });
+    }
+
+    private void level(Canvas c, String name, float s, int all, int color, float x, float y, float w) {
+        text(c, name, x, y, 17, color == RED && s >= 0.5f ? RED : INK, plain, Paint.Align.LEFT);
+        text(c, s < 10 && s > 0 ? String.format(Locale.ROOT, "%.1f s", s) : time(Math.round(s)), x + w, y, 17, INK, plain, Paint.Align.RIGHT);
+        float g = w / 24, full = s * 24 / Math.max(1, all);
+        for (int i = 0; i < 24; i++) {
+            float f = Math.max(0, Math.min(1, full - i));
+            disc(c, x + g * (i + 0.5f), y + 24 * dp, g * 0.4f, FAINT);
+            if (f > 0) disc(c, x + g * (i + 0.5f), y + 24 * dp, g * 0.4f * (0.4f + 0.6f * f), color);
+        }
+    }
+
+    /** Text from the left, on as many lines as it needs. Returns the last baseline. */
+    private float para(Canvas c, String s, float x, float y, float size, int color) {
+        p.setTypeface(plain);
+        p.setTextSize(size * sp);
+        String line = "";
+        for (String word : s.split(" ")) {
+            if (line.length() > 0 && p.measureText(line + " " + word) > getWidth() - 2 * x) { text(c, line, x, y, size, color, plain, Paint.Align.LEFT); y += size * 1.45f * sp; line = word; }
+            else line = line.length() > 0 ? line + " " + word : word;
+        }
+        text(c, line, x, y, size, color, plain, Paint.Align.LEFT);
+        return y;
     }
 
     // ---- Days
@@ -271,13 +331,14 @@ class Face extends View {
             text(c, picked == today ? "Today" : date("EEEE d", picked), 28 * dp, y, 18, INK, plain, Paint.Align.LEFT);
             y += 30 * dp;
             if (on.isEmpty()) text(c, "Nothing yet", 28 * dp, y, 16, SOFT, plain, Paint.Align.LEFT);
-            for (Session s : on) {
+            for (final Session s : on) {
                 if (y > end - 48 * dp) break;
                 text(c, date("HH:mm", s.at), 28 * dp, y, 16, SOFT, plain, Paint.Align.LEFT);
                 text(c, time(s.seconds), 96 * dp, y, 16, INK, plain, Paint.Align.LEFT);
                 text(c, s.modeName(), 148 * dp, y, 16, INK, plain, Paint.Align.LEFT);
                 if (s.hard >= 1) text(c, Math.round(s.hard) + " s too hard", getWidth() - 28 * dp, y, 16, RED, plain, Paint.Align.RIGHT);
-                y += 27 * dp;
+                spot(0, y - 25 * dp, getWidth(), y + 12 * dp, new Runnable() { @Override public void run() { open = s; } });
+                y += 37 * dp;
             }
         }
         if (shown != null && !shown.sessions.isEmpty()) {
@@ -350,7 +411,7 @@ class Face extends View {
         if (e.getAction() != MotionEvent.ACTION_UP) return true;
         float dx = e.getX() - downX, dy = e.getY() - downY;
         boolean busy = byHand != 0 || live != null && live.running;
-        if (allowed && !busy && Math.abs(dx) > 70 * dp && Math.abs(dx) > 2 * Math.abs(dy)) { page = Math.max(0, Math.min(2, page + (dx < 0 ? 1 : -1))); monthsBack = 0; pickedDay = 0; invalidate(); return true; }
+        if (allowed && !busy && open == null && Math.abs(dx) > 70 * dp && Math.abs(dx) > 2 * Math.abs(dy)) { page = Math.max(0, Math.min(2, page + (dx < 0 ? 1 : -1))); monthsBack = 0; pickedDay = 0; invalidate(); return true; }
         if (Math.hypot(dx, dy) < 16 * dp) tap(e.getX(), e.getY());
         return true;
     }

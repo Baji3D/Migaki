@@ -38,7 +38,9 @@ class Live implements Condor.Events {
     private boolean fetching;
     private final ArrayDeque<Integer> wanted = new ArrayDeque<Integer>();
     /** What was seen live, by session, until the brush's own record of it comes. */
-    private final Map<Integer, Integer> seen = new HashMap<Integer, Integer>();
+    private final Map<Integer, Object[]> seen = new HashMap<Integer, Object[]>();
+    private final StringBuilder moments = new StringBuilder();
+    private float hardFrom;
     private int liveId = -1;
     private long clock, clockAt;
 
@@ -99,7 +101,7 @@ class Live implements Condor.Events {
             if (p.has("HandleState")) {
                 boolean run = p.optInt("HandleState") == 2;
                 if (run && !running) {
-                    if (seconds == 0) { marks = 0; hard = 0; }
+                    if (seconds == 0) { marks = 0; hard = 0; moments.setLength(0); }
                     running = true;
                     secondsAt = now();
                     sensors();
@@ -112,8 +114,8 @@ class Live implements Condor.Events {
             if (p.has("Intensity")) power = p.optInt("Intensity");
             if (p.has("Duration")) {
                 int d = p.optInt("Duration");
-                if (d == 0 && seconds > 0) { easeOff(); if (liveId >= 0) seen.put(liveId, marks); }
-                if (d > 0 && d < seconds) { marks = 0; hard = 0; }
+                if (d == 0 && seconds > 0) { easeOff(); if (liveId >= 0) seen.put(liveId, new Object[] {marks, moments.toString()}); }
+                if (d > 0 && d < seconds) { marks = 0; hard = 0; moments.setLength(0); }
                 seconds = d;
                 secondsAt = now();
             }
@@ -148,14 +150,18 @@ class Live implements Condor.Events {
         // 1 = pressure. State 2 is too hard; the end comes as 0, sometimes with its zeros cut off.
         int state = d.length >= 7 ? d[6] : d.length >= 5 ? d[4] : 0;
         if (state == 2) {
-            if (!tooHard) { tooHard = true; hardSince = now(); }
+            if (!tooHard) { tooHard = true; hardSince = now(); hardFrom = flowing(); }
             marks |= 1 << Mouth.tooth(mode(), flowing(), length);
         } else easeOff();
         out.changed();
     }
 
     private void easeOff() {
-        if (tooHard) hard += (now() - hardSince) / 1000f;
+        if (tooHard) {
+            float s = (now() - hardSince) / 1000f;
+            hard += s;
+            moments.append(moments.length() > 0 ? "," : "").append(Math.round(hardFrom * 10)).append(',').append(Math.max(1, Math.round(s * 10)));
+        }
         tooHard = false;
     }
     float hardNow() { return hard + (tooHard ? (now() - hardSince) / 1000f : 0); }
@@ -169,7 +175,10 @@ class Live implements Condor.Events {
     void sync() {
         if (latest < 0) return;
         wanted.clear();
-        for (int id = latest; id >= 0 && id > latest - 384 && wanted.size() < FETCH; id--) if (handle.find(id) == null) wanted.add(id);
+        for (int id = latest; id >= 0 && id > latest - 384 && wanted.size() < FETCH; id--) {
+            Session s = handle.find(id);
+            if (s == null || s.hard >= 0 && s.normal > -2 && s.normal < 0) wanted.add(id);
+        }
         syncing = wanted.size();
         if (fetching || wanted.isEmpty()) return;
         fetching = true;
@@ -201,7 +210,7 @@ class Live implements Condor.Events {
                         if (s == null || s.id != id) { missed(); return; }
                         record(5, new Got() {
                             @Override public void on(byte[] r) {
-                                if (r != null) s.hard = Session.decodeHard(r, s.seconds);
+                                if (r != null) s.pressure(r);
                                 keep(s);
                                 put("Type", 0, new Condor.Reply() { @Override public void on(int st, JSONObject b) { fetch(); } });
                             }
@@ -220,8 +229,13 @@ class Live implements Condor.Events {
         if (clock == 0 || ago < 0 || ago > 400L * 86400) { wire.log("! no date for session " + s.id); return; }
         misses = 0;
         s.at = now() - ago * 1000;
-        if (seen.containsKey(s.id)) s.marks = seen.remove(s.id);
-        if (handle.find(s.id) == null) { handle.add(s); if (wanted.size() % 10 == 0) out.learned(); out.changed(); }
+        Object[] live = seen.remove(s.id);
+        if (live != null) { s.marks = (Integer) live[0]; s.moments = (String) live[1]; }
+        Session old = handle.find(s.id);
+        if (old != null) {   // read by an earlier version, which left the lower levels out
+            old.hard = s.hard; old.normal = s.normal; old.light = s.light;
+            if (s.hard < 0) old.normal = old.light = -2;
+        } else { handle.add(s); if (wanted.size() % 10 == 0) out.learned(); out.changed(); }
     }
 
     private interface Got { void on(byte[] record); }

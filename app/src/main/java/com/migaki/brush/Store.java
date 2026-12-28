@@ -42,7 +42,7 @@ final class Store {
             boolean same = false;
             for (Session s : h.sessions) { Session o = old.find(s.id); same |= o != null && o.seconds == s.seconds && Math.abs(o.at - s.at) < 60000; }
             if (!same) continue;
-            for (Session o : new ArrayList<Session>(old.sessions)) { Session s = h.find(o.id); if (s == null) h.add(o); else if (s.marks == 0) s.marks = o.marks; }
+            for (Session o : new ArrayList<Session>(old.sessions)) { Session s = h.find(o.id); if (s == null) h.add(o); else if (s.marks == 0) { s.marks = o.marks; s.moments = o.moments; } }
             h.name = old.name;
             if (chosen.equals(old.key)) chosen = h.key;
             handles.remove(i);
