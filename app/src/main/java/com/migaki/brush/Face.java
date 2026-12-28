@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /** Everything that is seen. Black paper, white dots; red only ever means "too hard". */
 class Face extends View {
-    interface Host { void allow(); void rename(Handle h); void shareLog(); }
+    interface Host { void allow(); void chosen(Handle h); void rename(Handle h); void shareLog(); }
 
     static final int PAPER = 0xFF0B0B0C, INK = 0xFFF3F1EC, SOFT = 0xFF9A9A9E, FAINT = 0xFF2C2C2F, HALF = 0xFF6A6A6E, RED = 0xFFFF3B30;
     static final int BRUSH = 0, DAYS = 1, CARE = 2;
@@ -108,8 +108,8 @@ class Face extends View {
     /** After midnight still belongs to the evening before. */
     static long brushDay(long t) { return dayOf(t - 4 * 3600000L); }
 
-    private String when(long t) {
-        long d = brushDay(t), today = brushDay(now());
+    static String when(long t, long now) {
+        long d = brushDay(t), today = brushDay(now);
         if (d == today) return morning(t) ? "this morning" : "this evening";
         if (d == plusDays(today, -1)) return morning(t) ? "yesterday morning" : "last night";
         return date("d MMMM", t);
@@ -147,7 +147,7 @@ class Face extends View {
         for (final Handle h : handles) {
             float w = text(c, h.name, x, y, 20, h == shown ? INK : SOFT, plain, Paint.Align.LEFT);
             if (live != null && live.handle == h && live.condor.isOpen()) disc(c, x + w + 9 * dp, y - 7 * sp, 3 * dp, INK);
-            if (handles.size() > 1) spot(x - 10 * dp, y - 34 * dp, x + w + 14 * dp, y + 18 * dp, new Runnable() { @Override public void run() { shown = h; } });
+            if (handles.size() > 1) spot(x - 10 * dp, y - 34 * dp, x + w + 14 * dp, y + 18 * dp, new Runnable() { @Override public void run() { shown = h; host.chosen(h); } });
             x += w + 34 * dp;
         }
         if (shown != null && shown.battery >= 0 && x < getWidth() - 90 * dp) text(c, shown.battery + "%", getWidth() - 28 * dp, y, 16, SOFT, plain, Paint.Align.RIGHT);
@@ -214,7 +214,7 @@ class Face extends View {
         boolean here = live != null && live.condor.isOpen();
         if (s != null) {
             text(c, time(s.seconds), cx, cy + 14 * sp, 66, INK, dots, Paint.Align.CENTER);
-            mid(c, when(s.at), cy + 50 * sp, 16, SOFT);
+            mid(c, when(s.at, now()), cy + 50 * sp, 16, SOFT);
             mid(c, s.hard < 0 ? s.modeName() : s.hard < 1 ? "Gentle all the way" : "Too hard for " + Math.round(s.hard) + (Math.round(s.hard) == 1 ? " second" : " seconds"), y, 18, INK);
             y += 28 * sp;
             mid(c, state.length() > 0 ? state : live != null && live.syncing > 1 ? "Reading " + live.syncing + " older brushings" : here ? "Ready when you are" : "Pick up the brush to connect", y, 16, SOFT);

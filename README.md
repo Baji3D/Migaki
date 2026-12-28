@@ -6,6 +6,8 @@ A quiet Android app for the Philips Sonicare Series 7100 (HX742X). No account, n
 - **Days**: every day is a circle, top half morning, bottom half evening. Brushings done without the phone are read from the brush later.
 - **Care**: days left in the brush head, battery, name, log.
 
+- **Widget**: in red or black. The last brushing and the last seven days; it follows the brush whose name you tapped last.
+
 The ring shows where you *should* be. The 7100 has no motion sensor, so no app can see where you are.
 
 ## Install

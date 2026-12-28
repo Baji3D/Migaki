@@ -42,7 +42,8 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
         face.sp = face.dp * Math.min(1.2f, getResources().getConfiguration().fontScale);
         face.handles = store.handles;
         long newest = -1;
-        for (Handle h : store.handles) { long at = h.last() == null ? 0 : h.last().at; if (at > newest) { newest = at; face.shown = h; } }
+        if (store.chosen() != null) face.shown = store.chosen();
+        else for (Handle h : store.handles) { long at = h.last() == null ? 0 : h.last().at; if (at > newest) { newest = at; face.shown = h; } }
         face.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets w) {
                 Insets i = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -77,7 +78,7 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
     /** A short look elsewhere keeps the brush; longer lets it sleep. It remembers its brushings by itself. */
     @Override protected void onStop() {
         super.onStop();
-        store.save();
+        save();
         hand.postDelayed(leave, 60000);
     }
 
@@ -102,6 +103,11 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
         face.invalidate();
     }
 
+    /** The widget follows the brush that was tapped last. */
+    @Override public void chosen(Handle h) { store.chosen = h.key; save(); }
+
+    private void save() { store.save(); Widget.renew(this); }
+
     @Override public void rename(final Handle h) {
         final EditText e = new EditText(this);
         e.setText(h.name);
@@ -118,7 +124,7 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
                 @Override public void onClick(DialogInterface d, int w) {
                     String s = e.getText().toString().trim();
                     if (s.length() > 0) h.name = s;
-                    store.save();
+                    save();
                     face.invalidate();
                 }
             }).show();
@@ -139,7 +145,7 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
             h.name = "Brush " + (store.handles.size() + 1);
             store.handles.add(h);
         }
-        store.save();
+        save();
         face.shown = h;
         face.state = "";
         final Handle mine = h;
@@ -147,11 +153,11 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
             @Override public void ready() { log.add("ready"); face.byHand = 0; face.invalidate(); }
             @Override public void broken(String why) { ble.drop(why); }
             @Override public void changed() { if (face.live != null && face.live.running) face.page = Face.BRUSH; face.invalidate(); }
-            @Override public void learned() { store.reunite(mine, ble); store.save(); face.invalidate(); }
+            @Override public void learned() { store.reunite(mine, ble); save(); face.invalidate(); }
         });
         return face.live;
     }
 
     @Override public void state(String text) { face.state = text; face.invalidate(); }
-    @Override public void ended() { face.live = null; if (!face.state.startsWith("Bluetooth")) face.state = ""; face.invalidate(); store.save(); }
+    @Override public void ended() { face.live = null; if (!face.state.startsWith("Bluetooth")) face.state = ""; face.invalidate(); save(); }
 }

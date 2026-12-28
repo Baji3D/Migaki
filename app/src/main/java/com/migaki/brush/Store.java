@@ -12,13 +12,17 @@ import org.json.JSONObject;
 /** The brushes and their brushings, in one file of the app. */
 final class Store {
     final List<Handle> handles = new ArrayList<Handle>();
+    /** The brush whose name was tapped last, or empty. */
+    String chosen = "";
     private final File file;
 
     Store(File dir) {
         file = new File(dir, "brushes.json");
         if (!file.exists()) return;
         try {
-            JSONArray a = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)).getJSONArray("handles");
+            JSONObject all = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            chosen = all.optString("chosen");
+            JSONArray a = all.getJSONArray("handles");
             for (int i = 0; i < a.length(); i++) handles.add(Handle.of(a.getJSONObject(i)));
         } catch (Exception e) {
             handles.clear();
@@ -40,8 +44,14 @@ final class Store {
             if (!same) continue;
             for (Session o : new ArrayList<Session>(old.sessions)) { Session s = h.find(o.id); if (s == null) h.add(o); else if (s.marks == 0) s.marks = o.marks; }
             h.name = old.name;
+            if (chosen.equals(old.key)) chosen = h.key;
             handles.remove(i);
         }
+    }
+
+    Handle chosen() {
+        for (Handle h : handles) if (h.key.equals(chosen)) return h;
+        return null;
     }
 
     void save() {
@@ -50,7 +60,7 @@ final class Store {
             for (Handle h : handles) a.put(h.json());
             File next = new File(file.getPath() + ".new");
             FileOutputStream o = new FileOutputStream(next);
-            try { o.write(new JSONObject().put("handles", a).toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } finally { o.close(); }
+            try { o.write(new JSONObject().put("chosen", chosen).put("handles", a).toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } finally { o.close(); }
             next.renameTo(file);
         } catch (Exception ignored) { }
     }
