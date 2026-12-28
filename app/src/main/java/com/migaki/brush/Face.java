@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /** Everything that is seen. Black paper, white dots; red only ever means "too hard". */
 class Face extends View {
-    interface Host { void allow(); void chosen(Handle h); void rename(Handle h); void shareLog(); }
+    interface Host { void allow(); void chosen(Handle h); void rename(Handle h); void shareLog(); void move(); }
 
     static final int PAPER = 0xFF0B0B0C, INK = 0xFFF3F1EC, SOFT = 0xFF9A9A9E, FAINT = 0xFF2C2C2F, HALF = 0xFF6A6A6E, RED = 0xFFFF3B30;
     static final int BRUSH = 0, DAYS = 1, CARE = 2;
@@ -24,7 +24,7 @@ class Face extends View {
     List<Handle> handles = new ArrayList<Handle>();
     Handle shown;
     Live live;
-    boolean allowed = true;
+    boolean allowed = true, canMove;
     String state = "";
     int page = BRUSH;
     /** Start of a guided timer without the brush, or 0. */
@@ -400,7 +400,8 @@ class Face extends View {
         final Handle h = shown;
         if (h != null) button(c, "Rename", getWidth() * 0.29f, y, new Runnable() { @Override public void run() { host.rename(h); } });
         button(c, "Share log", h != null ? getWidth() * 0.68f : getWidth() / 2f, y, new Runnable() { @Override public void run() { host.shareLog(); } });
-        mid(c, "No account, no internet.", y + 62 * dp, 14, SOFT);
+        if (canMove && shown != null) button(c, "Move to Red Terminal", getWidth() / 2f, y + 64 * dp, new Runnable() { @Override public void run() { host.move(); } });
+        else mid(c, "No account, no internet.", y + 62 * dp, 14, SOFT);
     }
 
     // ---- Touch: a tap, or a swipe between the pages

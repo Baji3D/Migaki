@@ -3,6 +3,7 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <queries><package android:name="com.redterm.launcher" /></queries>
     <application android:label="Migaki" android:icon="@mipmap/ic_launcher" android:theme="@style/Paper" android:allowBackup="true" android:enableOnBackInvokedCallback="false">
         <activity android:name="com.migaki.brush.MainActivity" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="portrait" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density">

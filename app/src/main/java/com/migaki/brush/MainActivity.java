@@ -70,6 +70,7 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
         super.onStart();
         hand.removeCallbacks(leave);
         face.allowed = allowed();
+        face.canMove = terminal().resolveActivity(getPackageManager()) != null;
         if (!ble.has()) face.state = "This phone has no Bluetooth";
         else if (face.allowed) ble.start();
         face.invalidate();
@@ -135,6 +136,15 @@ public class MainActivity extends Activity implements Face.Host, Ble.Listener {
                     face.invalidate();
                 }
             }).show();
+    }
+
+    private Intent terminal() { return new Intent().setClassName("com.redterm.launcher", "com.redterm.launcher.BrushImport"); }
+
+    /** Hands all brushings to the brush page of Red Terminal, which asks before it takes them. */
+    @Override public void move() {
+        store.save();
+        try { startActivity(terminal().putExtra("brushes", store.text())); }
+        catch (android.content.ActivityNotFoundException e) { android.widget.Toast.makeText(this, "Update Red Terminal first", android.widget.Toast.LENGTH_LONG).show(); }
     }
 
     @Override public void shareLog() {

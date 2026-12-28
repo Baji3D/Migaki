@@ -54,13 +54,24 @@ final class Store {
         return null;
     }
 
-    void save() {
+    /** All of it as text, or null. */
+    String text() {
         try {
             JSONArray a = new JSONArray();
             for (Handle h : handles) a.put(h.json());
+            return new JSONObject().put("chosen", chosen).put("handles", a).toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    void save() {
+        try {
+            String all = text();
+            if (all == null) return;
             File next = new File(file.getPath() + ".new");
             FileOutputStream o = new FileOutputStream(next);
-            try { o.write(new JSONObject().put("chosen", chosen).put("handles", a).toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } finally { o.close(); }
+            try { o.write(all.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } finally { o.close(); }
             next.renameTo(file);
         } catch (Exception ignored) { }
     }
